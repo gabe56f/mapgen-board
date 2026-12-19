@@ -8,6 +8,20 @@
       "when": 1797600009196,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797621625661,
+      "tag": "0001_map_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797621628098,
+      "tag": "0002_drop_audio_path",
+      "breakpoints": true
     }
   ]
 }

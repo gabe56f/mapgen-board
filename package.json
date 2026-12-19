@@ -21,6 +21,7 @@
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate",
 		"import": "node --env-file-if-exists=.env scripts/import.ts",
+		"tags": "node scripts/sync-tags.ts",
 		"demo": "node --env-file-if-exists=.env scripts/demo-media.ts && npm run import -- .data/media/demo/manifest.json"
 	},
 	"devDependencies": {
@@ -45,6 +46,7 @@
 		"vite": "^8.3.8"
 	},
 	"dependencies": {
+		"@fontsource-variable/quicksand": "^5.3.1",
 		"drizzle-orm": "^0.45.4",
 		"postgres": "^4.3.0",
 		"valibot": "^1.6.0"

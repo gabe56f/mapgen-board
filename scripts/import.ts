@@ -4,8 +4,18 @@ import path from 'node:path';
 import postgres from 'postgres';
 import * as v from 'valibot';
 import { generations, models, prompts } from '../src/lib/server/schema.ts';
+import knownTags from '../src/lib/server/tags.json' with { type: 'json' };
 
 const text = v.pipe(v.string(), v.trim(), v.nonEmpty());
+const attribute = v.optional(v.nullable(v.pipe(v.number(), v.minValue(0), v.maxValue(10))), null);
+const metrics = {
+	stars: v.optional(v.nullable(v.pipe(v.number(), v.minValue(0))), null),
+	ar: attribute,
+	cs: attribute,
+	od: attribute,
+	hp: attribute,
+	tags: v.optional(v.array(text), [])
+};
 const Manifest = v.object({
 	models: v.array(
 		v.object({
@@ -20,10 +30,9 @@ const Manifest = v.object({
 			slug: text,
 			artist: text,
 			title: text,
-			tags: v.array(text),
-			mapper: v.optional(text),
-			audio: text,
-			generations: v.array(v.object({ model: text, video: text }))
+			...metrics,
+			mapper: v.optional(v.nullable(text), null),
+			generations: v.array(v.object({ model: text, video: text, ...metrics }))
 		})
 	)
 });
@@ -35,9 +44,15 @@ if (!DATABASE_URL) throw new Error('DATABASE_URL is not set');
 
 const manifest = v.parse(Manifest, JSON.parse(await readFile(file, 'utf8')));
 for (const prompt of manifest.prompts) {
-	for (const media of [prompt.audio, ...prompt.generations.map((g) => g.video)]) {
-		await access(path.join(MEDIA_DIR, media));
-	}
+	for (const { video } of prompt.generations) await access(path.join(MEDIA_DIR, video));
+}
+
+const usedTags = manifest.prompts.flatMap((p) => [
+	...p.tags.map((tag) => tag.replace(/^-/, '')),
+	...p.generations.flatMap((g) => g.tags)
+]);
+for (const tag of new Set(usedTags)) {
+	if (!Object.hasOwn(knownTags, tag)) console.warn(`Tag "${tag}" has no description`);
 }
 
 const client = postgres(DATABASE_URL);
@@ -53,20 +68,22 @@ try {
 		const rows = await tx.select({ id: models.id, slug: models.slug }).from(models);
 		const modelIds = new Map(rows.map((m) => [m.slug, m.id]));
 
-		for (const { slug, artist, title, tags, mapper = null, audio, ...prompt } of manifest.prompts) {
-			const values = { artist, title, tags, mapper, audioPath: audio };
+		for (const { slug, generations: outputs, ...inputs } of manifest.prompts) {
 			const [{ id: promptId }] = await tx
 				.insert(prompts)
-				.values({ slug, ...values })
-				.onConflictDoUpdate({ target: prompts.slug, set: values })
+				.values({ slug, ...inputs })
+				.onConflictDoUpdate({ target: prompts.slug, set: inputs })
 				.returning({ id: prompts.id });
-			for (const { model, video } of prompt.generations) {
+			for (const { model, video, ...measured } of outputs) {
 				const modelId = modelIds.get(model);
 				if (!modelId) throw new Error(`Prompt "${slug}" uses unknown model "${model}"`);
 				await tx
 					.insert(generations)
-					.values({ promptId, modelId, videoPath: video })
-					.onConflictDoNothing();
+					.values({ promptId, modelId, videoPath: video, ...measured })
+					.onConflictDoUpdate({
+						target: [generations.promptId, generations.modelId, generations.videoPath],
+						set: measured
+					});
 			}
 		}
 	});

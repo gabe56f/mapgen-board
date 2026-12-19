@@ -1,80 +1,107 @@
 <script lang="ts">
-	import type { BattleView } from '#lib/types.ts';
+	import type { PromptView } from '#lib/types.ts';
+	import DifficultyStats from './DifficultyStats.svelte';
+	import StarRating from './StarRating.svelte';
+	import Tag from './Tag.svelte';
 
-	interface Props {
-		prompt: BattleView['prompt'];
-		audio: HTMLAudioElement | undefined;
-		onplay: () => void;
-	}
+	let { prompt }: { prompt: PromptView } = $props();
 
-	let { prompt, audio = $bindable(), onplay }: Props = $props();
+	const hasDifficulty = $derived(Object.values(prompt.difficulty).some((v) => v !== null));
+	const songOnly = $derived(
+		prompt.stars === null && !hasDifficulty && !prompt.mapper && !prompt.tags.length
+	);
 </script>
 
 <section class="panel" aria-label="Prompt">
-	<dl>
-		<dt>Song</dt>
-		<dd>
-			<span>{prompt.artist} - {prompt.title}</span>
-			<audio bind:this={audio} src={prompt.audioUrl} controls preload="metadata" {onplay}></audio>
-		</dd>
+	<div class="song">
+		<h2>{prompt.title}</h2>
+		<p>{prompt.artist}</p>
+	</div>
 
-		<dt>Tags</dt>
-		<dd>
-			{#each prompt.tags as tag (tag)}
-				{@const avoid = tag.startsWith('-')}
-				<span class={['tag', { avoid }]}>{avoid ? `not ${tag.slice(1)}` : tag}</span>
-			{:else}
-				<span class="muted">None</span>
-			{/each}
-		</dd>
-
-		{#if prompt.mapper}
-			<dt>Mapper style</dt>
-			<dd>{prompt.mapper}</dd>
-		{/if}
-	</dl>
+	{#if !songOnly}
+		<div class="requests">
+			{#if prompt.stars !== null}
+				<div>
+					<span class="label">Star rating</span>
+					<StarRating stars={prompt.stars} />
+				</div>
+			{/if}
+			{#if hasDifficulty}
+				<div>
+					<span class="label">Difficulty</span>
+					<DifficultyStats difficulty={prompt.difficulty} hideMissing />
+				</div>
+			{/if}
+			{#if prompt.mapper}
+				<div>
+					<span class="label">Mapper style</span>
+					<span>{prompt.mapper}</span>
+				</div>
+			{/if}
+			{#if prompt.tags.length}
+				<div>
+					<span class="label">Tags</span>
+					<div class="tags">
+						{#each prompt.tags as tag (`${tag.avoid}${tag.name}`)}
+							<Tag
+								{tag}
+								tone={tag.avoid ? 'avoid' : undefined}
+								prefix={tag.avoid ? 'not' : undefined}
+							/>
+						{/each}
+					</div>
+				</div>
+			{/if}
+		</div>
+	{/if}
 </section>
 
 <style>
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 0.75rem 1.25rem;
-		align-items: center;
-		margin: 0;
-	}
-
-	dt {
-		font-weight: 600;
-	}
-
-	dd {
+	section {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
+		justify-content: space-between;
+		gap: 1rem 3rem;
+		background:
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='200' fill='%23fff'%3E%3Cpath opacity='.035' d='M60 20l90 156H-30zM300-40l75 130H225z'/%3E%3Cpath opacity='.05' d='M200 90l55 95H145zM420 60l70 121H350z'/%3E%3Cpath opacity='.025' d='M330 100l50 87H280zM130-30l45 78H85z'/%3E%3C/svg%3E"),
+			linear-gradient(100deg, hsl(var(--hue) 40% 32%), var(--bg-4) 75%);
+	}
+
+	.song {
 		min-width: 0;
-		margin: 0;
+		overflow-wrap: anywhere;
 	}
 
-	audio {
-		height: 36px;
-		max-width: 100%;
+	h2 {
+		font-size: 1.75rem;
+		font-weight: 700;
+		line-height: 1.15;
 	}
 
-	.tag {
-		padding: 0.15rem 0.7rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--raised);
-		font-size: 0.9rem;
+	.requests {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem 2rem;
+		min-width: 0;
 	}
 
-	.avoid {
-		color: var(--bad);
+	.requests > div {
+		display: grid;
+		align-content: start;
+		justify-items: start;
+		gap: 0.35rem;
+		min-width: 0;
 	}
 
-	.muted {
-		color: var(--muted);
+	.label {
+		color: var(--content);
+		opacity: 0.8;
+	}
+
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
 	}
 </style>

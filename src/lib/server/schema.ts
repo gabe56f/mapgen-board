@@ -5,6 +5,7 @@ import {
 	integer,
 	pgEnum,
 	pgTable,
+	real,
 	text,
 	timestamp,
 	unique,
@@ -12,6 +13,15 @@ import {
 } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+const tagNames = () =>
+	text()
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`);
+
+// Requested values on a prompt, measured values on a generation.
+const difficulty = () => ({ stars: real(), ar: real(), cs: real(), od: real(), hp: real() });
 
 export const outcome = pgEnum('outcome', ['left', 'right', 'both_bad']);
 
@@ -29,12 +39,9 @@ export const prompts = pgTable('prompts', {
 	slug: text().notNull().unique(),
 	artist: text().notNull(),
 	title: text().notNull(),
-	tags: text()
-		.array()
-		.notNull()
-		.default(sql`'{}'::text[]`),
+	tags: tagNames(),
 	mapper: text(),
-	audioPath: text().notNull(),
+	...difficulty(),
 	createdAt: createdAt()
 });
 
@@ -49,6 +56,8 @@ export const generations = pgTable(
 			.notNull()
 			.references(() => models.id, { onDelete: 'cascade' }),
 		videoPath: text().notNull(),
+		...difficulty(),
+		tags: tagNames(),
 		createdAt: createdAt()
 	},
 	(t) => [unique().on(t.promptId, t.modelId, t.videoPath)]

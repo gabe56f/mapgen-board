@@ -6,10 +6,7 @@ import { Readable } from 'node:stream';
 
 const TYPES: Record<string, string> = {
 	'.mp4': 'video/mp4',
-	'.webm': 'video/webm',
-	'.mp3': 'audio/mpeg',
-	'.ogg': 'audio/ogg',
-	'.wav': 'audio/wav'
+	'.webm': 'video/webm'
 };
 
 export async function serveMedia(relativePath: string, range: string | null): Promise<Response> {

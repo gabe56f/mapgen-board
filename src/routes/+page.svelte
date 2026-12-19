@@ -25,15 +25,8 @@
 {/if}
 
 <style>
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-
-	h2 {
-		margin-top: 0;
+	.panel {
+		display: grid;
+		gap: 0.5rem;
 	}
 </style>

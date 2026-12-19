@@ -1,9 +1,10 @@
-import type { BattleView, LeaderboardRow, Outcome, Reveal } from '#lib/types.ts';
+import type { BattleView, LeaderboardRow, MapView, Outcome, Reveal } from '#lib/types.ts';
 import { and, count, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from './db.ts';
 import { rate, type PairResult } from './rating.ts';
 import { battles, generations, models, prompts } from './schema.ts';
+import { describeRequestedTags, describeTags } from './tags.ts';
 
 const left = alias(generations, 'left_generation');
 const right = alias(generations, 'right_generation');
@@ -24,7 +25,7 @@ export async function getOrCreateBattle(voterId: string): Promise<BattleView | n
 
 async function findOpenBattle(voterId: string): Promise<BattleView | null> {
 	const [row] = await db
-		.select({ id: battles.id, leftId: left.id, rightId: right.id, prompt: prompts })
+		.select({ id: battles.id, left, right, prompt: prompts })
 		.from(battles)
 		.innerJoin(left, eq(left.id, battles.leftId))
 		.innerJoin(right, eq(right.id, battles.rightId))
@@ -34,12 +35,29 @@ async function findOpenBattle(voterId: string): Promise<BattleView | null> {
 		.limit(1);
 	if (!row) return null;
 
-	const { id, artist, title, tags, mapper } = row.prompt;
+	const { artist, title, stars, ar, cs, od, hp, mapper, tags } = row.prompt;
 	return {
 		id: row.id,
-		prompt: { artist, title, tags, mapper, audioUrl: `/media/audio/${id}` },
-		leftVideoUrl: `/media/video/${row.leftId}`,
-		rightVideoUrl: `/media/video/${row.rightId}`
+		prompt: {
+			artist,
+			title,
+			stars,
+			difficulty: { ar, cs, od, hp },
+			mapper,
+			tags: describeRequestedTags(tags)
+		},
+		left: toMapView(row.left),
+		right: toMapView(row.right)
+	};
+}
+
+function toMapView(generation: typeof generations.$inferSelect): MapView {
+	const { id, stars, ar, cs, od, hp, tags } = generation;
+	return {
+		videoUrl: `/media/video/${id}`,
+		stars,
+		difficulty: { ar, cs, od, hp },
+		tags: describeTags(tags)
 	};
 }
 
